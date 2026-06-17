@@ -1,0 +1,41 @@
+# The Pulsar producer app under test. Build the image from ./app and make it
+# available to the cluster (see README): for kind, `kind load docker-image
+# reproapp:latest`; otherwise push to a registry and update `image` below.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reproapp
+  namespace: pulsar-keploy-demo
+  labels: { app: reproapp }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: reproapp }
+  template:
+    metadata:
+      labels: { app: reproapp }
+    spec:
+      containers:
+        - name: reproapp
+          image: reproapp:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { containerPort: 8080 }
+          env:
+            - name: PULSAR_URL
+              value: "pulsar://pulsar:6650"
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 3
+            periodSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: reproapp
+  namespace: pulsar-keploy-demo
+  labels: { app: reproapp }
+spec:
+  selector: { app: reproapp }
+  ports:
+    - { port: 8080, targetPort: 8080 }

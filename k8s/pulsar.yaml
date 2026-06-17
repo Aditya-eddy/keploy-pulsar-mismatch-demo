@@ -1,0 +1,54 @@
+# Apache Pulsar standalone broker (ZooKeeper + BookKeeper + broker in one pod).
+#
+# PULSAR_MEM is constrained on purpose: the default standalone heaps overrun a
+# small memory limit and the pod gets OOMKilled (exit 137). The values below
+# keep all three JVMs inside the 3.5Gi limit. Raise both together if you need
+# more throughput.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulsar
+  namespace: pulsar-keploy-demo
+  labels: { app: pulsar }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: pulsar }
+  template:
+    metadata:
+      labels: { app: pulsar }
+    spec:
+      containers:
+        - name: pulsar
+          image: apachepulsar/pulsar:3.3.0
+          imagePullPolicy: IfNotPresent
+          command: ["bin/pulsar", "standalone"]
+          args: ["--no-functions-worker", "--no-stream-storage"]
+          env:
+            - name: PULSAR_MEM
+              value: "-Xms512m -Xmx1024m -XX:MaxDirectMemorySize=1024m"
+            - name: PULSAR_STANDALONE_USE_ZOOKEEPER
+              value: "1"
+          ports:
+            - { name: broker, containerPort: 6650 }
+            - { name: admin, containerPort: 8080 }
+          readinessProbe:
+            tcpSocket: { port: 6650 }
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            failureThreshold: 30
+          resources:
+            requests: { cpu: "250m", memory: "1Gi" }
+            limits: { cpu: "2", memory: "3584Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pulsar
+  namespace: pulsar-keploy-demo
+  labels: { app: pulsar }
+spec:
+  selector: { app: pulsar }
+  ports:
+    - { name: broker, port: 6650, targetPort: 6650 }
+    - { name: admin, port: 8080, targetPort: 8080 }

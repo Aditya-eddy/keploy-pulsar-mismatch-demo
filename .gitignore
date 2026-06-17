@@ -1,0 +1,4 @@
+# build output
+/reproapp
+/app/reproapp
+*.exe
